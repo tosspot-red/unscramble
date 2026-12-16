@@ -6,6 +6,7 @@ from itertools import product
 
 debug = False
 really = False
+verify = False
 
 def readTorrentPieces(fn):
     files = []
@@ -105,6 +106,15 @@ def isComplete(torrentFiles):
             return False
     return True
 
+def verifyComplete(torrentFiles, digests):
+    for d in digests:
+        b = b''
+        for c in d['chunks']:
+            b += readBytes(torrentFiles[c['file']]['candidates'][0], c['offset'], c['length'])
+        if not checkDigest(b, d['digest']):
+            return False
+    return True
+
 def removeComplete(torrentFiles, files):
     for tf in torrentFiles:
         if len(tf['candidates']) == 1 and tf['candidates'][0] in files[str(tf['length'])]:
@@ -147,22 +157,29 @@ def removeDuplicates(torrentFiles, limit):
     usedUp = []
     for tf in torrentFiles:
         if len(tf['candidates']) > 1 and tf['length'] <= limit:
-            if debug:
-                print('  %d candidates for %s' % (len(tf['candidates']), tf['path']))
-                for f in tf['candidates']:
-                    print('    %s' % f)
             hashmap = {}
             for f in tf['candidates']:
                 if not f in usedUp:
-                    hashmap[getCachedHash(f, tf['length'])] = f
+                    k = getCachedHash(f, tf['length'])
+                    if k in hashmap:
+                        hashmap[k].append(f)
+                    else:
+                        hashmap[k] = [f]
             oldlen = len(tf['candidates'])
             tf['candidates'] = []
+            picked = 0
             for k in hashmap.keys():
-                if debug:
-                    print('  picking hashmap %s' % hashmap[k])
-                tf['candidates'].append(hashmap[k])
-                usedUp.append(hashmap[k])
-                break
+                if len(hashmap[k]) == 1:
+                    tf['candidates'].append(hashmap[k][0])
+                else:
+                    if picked == 0:
+                        if debug:
+                            print('  picking hashmap %s' % hashmap[k][0])
+                        tf['candidates'].append(hashmap[k][0])
+                        usedUp.append(hashmap[k][0])
+                        picked += 1
+                    else:
+                        tf['candidates'].extend(hashmap[k])
             if len(tf['candidates']) != oldlen:
                 if debug:
                     print('  removing duplicate candidates %d -> %d' % (oldlen, len(tf['candidates'])))
@@ -185,6 +202,13 @@ def search(torrents, files, outdir):
             continue
         if isComplete(torrentFiles):
             print('  complete solely based on sizes')
+            if verify:
+                print('    verifying complete torrent...', end='')
+                sys.stdout.flush()
+                if not verifyComplete(torrentFiles, digests):
+                    print(' failed')
+                    continue
+                print(' successful')
             moveComplete(t, torrentFiles, outdir)
             removeComplete(torrentFiles, files)
             continue
@@ -192,6 +216,13 @@ def search(torrents, files, outdir):
         removeDuplicates(torrentFiles, 1024*1024)
         if isComplete(torrentFiles):
             print('  complete after removing duplicates (1 MB)')
+            if verify:
+                print('    verifying complete torrent...', end='')
+                sys.stdout.flush()
+                if not verifyComplete(torrentFiles, digests):
+                    print(' failed')
+                    continue
+                print(' successful')
             moveComplete(t, torrentFiles, outdir)
             removeComplete(torrentFiles, files)
             continue
@@ -233,9 +264,8 @@ def search(torrents, files, outdir):
                 for c in minDigest['chunks']:
                     print('      file %d %s' % (c['file'], torrentFiles[c['file']]))
                 print('    with candidates %s' % minCandidates)
-            if minProd > 20000:
-                if debug:
-                    print('      too big!')
+            if minProd > 1000:
+                print('      too big! %.1E combinations' % minProd)
                 break
             for comb in list(product(*minCandidates)):
                 nr = 0
@@ -285,6 +315,13 @@ def search(torrents, files, outdir):
                 break
         if isComplete(torrentFiles):
             print('  complete after looking for digests with multiple candidate for only one file')
+            if verify:
+                print('    verifying complete torrent...', end='')
+                sys.stdout.flush()
+                if not verifyComplete(torrentFiles, digests):
+                    print(' failed')
+                    continue
+                print(' successful')
             moveComplete(t, torrentFiles, outdir)
             removeComplete(torrentFiles, files)
             continue
@@ -307,9 +344,8 @@ def search(torrents, files, outdir):
                 minProd, minCandidates, minDigest = do
                 if debug:
                     print('    minimum product %d' % minProd)
-                if minProd > 20000:
-                    if debug:
-                        print('      too big!')
+                if minProd > 1000:
+                    print('      too big! %.1E combinations' % minProd)
                     break
                 passes = []
                 for comb in list(product(*minCandidates)):
@@ -342,6 +378,13 @@ def search(torrents, files, outdir):
                 break
         if isComplete(torrentFiles):
             print('  complete after looking for digests with few candidates')
+            if verify:
+                print('    verifying complete torrent...', end='')
+                sys.stdout.flush()
+                if not verifyComplete(torrentFiles, digests):
+                    print(' failed')
+                    continue
+                print(' successful')
             moveComplete(t, torrentFiles, outdir)
             removeComplete(torrentFiles, files)
             continue
@@ -349,6 +392,13 @@ def search(torrents, files, outdir):
         removeDuplicates(torrentFiles, 200*1024*1024)
         if isComplete(torrentFiles):
             print('  complete after removing duplicates (200 MB)')
+            if verify:
+                print('    verifying complete torrent...', end='')
+                sys.stdout.flush()
+                if not verifyComplete(torrentFiles, digests):
+                    print(' failed')
+                    continue
+                print(' successful')
             moveComplete(t, torrentFiles, outdir)
             removeComplete(torrentFiles, files)
             continue
@@ -367,9 +417,9 @@ def usage():
     exit(1)
 
 def main():
-    global debug, really
+    global debug, really, verify
     try:
-        opts, args = getopt.getopt(sys.argv[1:], 'dR')
+        opts, args = getopt.getopt(sys.argv[1:], 'dRV')
     except getopt.GetoptError as err:
         print(err)
         usage()
@@ -379,6 +429,8 @@ def main():
             debug = True
         elif o == '-R':
             really = True
+        elif o == '-V':
+            verify = True
     if len(args) != 3:
         usage()
     torrentsDir = args[0]
@@ -386,7 +438,7 @@ def main():
     outputDir = args[2]
 
     print('searching %s for torrents...' % torrentsDir)
-    torrents = findTorrents(torrentsDir)
+    torrents = sorted(findTorrents(torrentsDir))
     print('found %d torrents' % len(torrents))
 
     print('searching %s for files...' % filesDir)
