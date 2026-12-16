@@ -147,6 +147,10 @@ def removeDuplicates(torrentFiles, limit):
     usedUp = []
     for tf in torrentFiles:
         if len(tf['candidates']) > 1 and tf['length'] <= limit:
+            if debug:
+                print('  %d candidates for %s' % (len(tf['candidates']), tf['path']))
+                for f in tf['candidates']:
+                    print('    %s' % f)
             hashmap = {}
             for f in tf['candidates']:
                 if not f in usedUp:
@@ -158,6 +162,7 @@ def removeDuplicates(torrentFiles, limit):
                     print('  picking hashmap %s' % hashmap[k])
                 tf['candidates'].append(hashmap[k])
                 usedUp.append(hashmap[k])
+                break
             if len(tf['candidates']) != oldlen:
                 if debug:
                     print('  removing duplicate candidates %d -> %d' % (oldlen, len(tf['candidates'])))
