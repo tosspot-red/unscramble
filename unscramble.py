@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3
 
-import fastbencode, getopt, hashlib, json, os, shutil, sys
+import fastbencode, copy, getopt, hashlib, json, os, shutil, sys
 from io import BytesIO
 from itertools import product
 
@@ -180,7 +180,7 @@ def search(torrents, files, outdir):
                 print('  skipping due to no files of size %d' % tf['length'])
                 skip = True
                 break
-            tf['candidates'] = files[str(tf['length'])]
+            tf['candidates'] = copy.deepcopy(files[str(tf['length'])])
         if skip:
             continue
         if isComplete(torrentFiles):
@@ -197,25 +197,42 @@ def search(torrents, files, outdir):
             continue
 
         print('  looking for digests with multiple candidates for only one file')
+        if debug:
+            print('    digests %s' % digests)
         while True:
             modified = False
             minProd, minCandidates, minDigest = (None, None, None)
+            if debug:
+                print('      looking for minimum')
             for d in digests:
+                if debug:
+                    print('        testing digest %s' % d)
                 candidates = []
                 factors = 0
                 prod = 1
                 for c in d['chunks']:
+                    if debug:
+                        print('          chunk %s' % c)
+                        print('          file %d %s' % (c['file'], torrentFiles[c['file']]))
                     tf = torrentFiles[c['file']]
                     candidates.append(tf['candidates'])
                     prod *= len(tf['candidates'])
                     if len(tf['candidates']) > 0:
                         factors += 1
+                if debug:
+                    print('          factors %d, prod %d' % (factors, prod))
                 if factors == 1 and prod > 1 and (minProd == None or minProd > prod):
                     minProd, minCandidates, minDigest = (prod, candidates, d)
             if minProd == None:
+                if debug:
+                    print('    minProd == None, break')
                 break
             if debug:
                 print('    minimum factor %d' % minProd)
+                print('    for digest chunks %s' % minDigest['chunks'])
+                for c in minDigest['chunks']:
+                    print('      file %d %s' % (c['file'], torrentFiles[c['file']]))
+                print('    with candidates %s' % minCandidates)
             if minProd > 20000:
                 if debug:
                     print('      too big!')
@@ -258,6 +275,7 @@ def search(torrents, files, outdir):
                             tf['candidates'].remove(comb[nr])
                             if debug:
                                 print('          removed candidate %s' % comb[nr])
+                                print('            from tf %s' % tf)
                             modified = True
                             break
                         nr += 1
