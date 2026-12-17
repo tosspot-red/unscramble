@@ -31,7 +31,7 @@ It won't actually modify (rename, move) anything.
 
 Once you've verified the results, run
 ```
-python -R -V unscramble.py torrents-dir files-dir output-dir
+python unscramble.py -R -V torrents-dir files-dir output-dir
 ```
 
 This will move all completely identified files to output-dir, with proper folder and file names, such
