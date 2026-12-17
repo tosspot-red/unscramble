@@ -114,6 +114,11 @@ Further, if there is only a single combination producing the right hash for one 
 all candidates must be right, even if they are only partly inside the piece: any other
 file which is right would have produced another passing combination.
 
+Also, the torrent may contain several files of the same size. These will therefore each
+have the same candidates initially. Since a torrent cannot contain the same file
+multiple times, each candidate can only be right for one file at most. If it's right
+for one, it must be wrong for all others.
+
 Through such deductions, applied to all pieces, repeatedly, candidates for files can
 be eliminated until only one candidate remains for each file.
 
