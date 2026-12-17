@@ -184,6 +184,9 @@ def removeDuplicates(torrentFiles, limit):
                     print('  removing duplicate candidates %d -> %d' % (oldlen, len(tf['candidates'])))
 
 def getQueue(digests, torrentFiles, maxFactors):
+    # the queue is an ordered list of states of digest/chunks evaluations
+    # it is always ordered by len(solutions) ascending
+    # chunk signifies the index of the next chunk to be evaluated
     result = []
     queue = []
     for d in digests:
@@ -198,12 +201,10 @@ def getQueue(digests, torrentFiles, maxFactors):
             print('          chunk %s' % c)
             print('          file %d %s' % (c['file'], torrentFiles[c['file']]))
         tf = torrentFiles[c['file']]
-        if len(tf['candidates']) == 0:
-            print('error: getQueue: empty candidates')
-            exit(1)
         q['factors'] += 1
         if maxFactors >= 0 and q['factors'] > maxFactors:
             continue
+        # add all candidates to all solutions that don't contain them already
         extendedSolutions = []
         for solution in q['solutions']:
             for candidate in tf['candidates']:
@@ -223,6 +224,21 @@ def getQueue(digests, torrentFiles, maxFactors):
         queue.insert(i, q)
     return result
 
+def handleComplete(t, torrentFiles, digests, outdir, files, message):
+    if isComplete(torrentFiles):
+        print('  %s' % message)
+        if verify:
+            print('    verifying complete torrent...', end='')
+            sys.stdout.flush()
+            if not verifyComplete(torrentFiles, digests):
+                print(' failed')
+                return True
+            print(' successful')
+        moveComplete(t, torrentFiles, outdir)
+        removeComplete(torrentFiles, files)
+        return True
+    return False
+
 def search(torrents, files, outdir):
     remaining = []
     for t in torrents:
@@ -239,31 +255,11 @@ def search(torrents, files, outdir):
             tf['candidates'] = copy.deepcopy(files[str(tf['length'])])
         if skip:
             continue
-        if isComplete(torrentFiles):
-            print('  complete solely based on sizes')
-            if verify:
-                print('    verifying complete torrent...', end='')
-                sys.stdout.flush()
-                if not verifyComplete(torrentFiles, digests):
-                    print(' failed')
-                    continue
-                print(' successful')
-            moveComplete(t, torrentFiles, outdir)
-            removeComplete(torrentFiles, files)
+        if handleComplete(t, torrentFiles, digests, outdir, files, 'complete solely based on sizes'):
             continue
 
         removeDuplicates(torrentFiles, 1024*1024)
-        if isComplete(torrentFiles):
-            print('  complete after removing duplicates (1 MB)')
-            if verify:
-                print('    verifying complete torrent...', end='')
-                sys.stdout.flush()
-                if not verifyComplete(torrentFiles, digests):
-                    print(' failed')
-                    continue
-                print(' successful')
-            moveComplete(t, torrentFiles, outdir)
-            removeComplete(torrentFiles, files)
+        if handleComplete(t, torrentFiles, digests, outdir, files, 'complete after removing duplicates (1 MB)'):
             continue
 
         while True:
@@ -291,6 +287,7 @@ def search(torrents, files, outdir):
                         if comb[nr] in minCandidates:
                             tf = torrentFiles[c['file']]
                             if c['offset'] == 0 and c['length'] == tf['length']:
+                                # entire file is completely inside the piece
                                 passMeansMatch = True
                         b += readBytes(comb[nr], c['offset'], c['length'])
                         nr += 1
@@ -302,10 +299,12 @@ def search(torrents, files, outdir):
                             for c in minDigest['chunks']:
                                 tf = torrentFiles[c['file']]
                                 if len(tf['candidates']) > 1:
+                                    # remove all other candidates
                                     tf['candidates'] = [comb[nr]]
                                     if debug:
                                         print('          set candidate %s' % comb[nr])
                                     modified = True
+                                    # only one case of multiple candidates, because getQueue(maxFactor=1)
                                     break
                                 nr += 1
                         else:
@@ -333,17 +332,7 @@ def search(torrents, files, outdir):
                 if debug:
                     print('    not modified, break')
                 break
-        if isComplete(torrentFiles):
-            print('  complete after looking for digests with multiple candidate for only one file')
-            if verify:
-                print('    verifying complete torrent...', end='')
-                sys.stdout.flush()
-                if not verifyComplete(torrentFiles, digests):
-                    print(' failed')
-                    continue
-                print(' successful')
-            moveComplete(t, torrentFiles, outdir)
-            removeComplete(torrentFiles, files)
+        if handleComplete(t, torrentFiles, digests, outdir, files, 'complete after looking for digests with multiple candidate for only one file'):
             continue
 
         while True:
@@ -400,31 +389,11 @@ def search(torrents, files, outdir):
             if not modified:
                 print('    not modified, break')
                 break
-        if isComplete(torrentFiles):
-            print('  complete after looking for digests with few candidates')
-            if verify:
-                print('    verifying complete torrent...', end='')
-                sys.stdout.flush()
-                if not verifyComplete(torrentFiles, digests):
-                    print(' failed')
-                    continue
-                print(' successful')
-            moveComplete(t, torrentFiles, outdir)
-            removeComplete(torrentFiles, files)
+        if handleComplete(t, torrentFiles, digests, outdir, files, 'complete after looking for digests with few candidates'):
             continue
 
         removeDuplicates(torrentFiles, 200*1024*1024)
-        if isComplete(torrentFiles):
-            print('  complete after removing duplicates (200 MB)')
-            if verify:
-                print('    verifying complete torrent...', end='')
-                sys.stdout.flush()
-                if not verifyComplete(torrentFiles, digests):
-                    print(' failed')
-                    continue
-                print(' successful')
-            moveComplete(t, torrentFiles, outdir)
-            removeComplete(torrentFiles, files)
+        if handleComplete(t, torrentFiles, digests, outdir, files, 'complete after removing duplicates (200 MB)'):
             continue
 
         print('  incomplete')
