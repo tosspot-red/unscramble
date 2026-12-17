@@ -268,6 +268,10 @@ def search(torrents, files, outdir):
                 print('      too big! %.1E combinations' % minProd)
                 break
             for comb in list(product(*minCandidates)):
+                if len(comb) > len(set(comb)):
+                    continue
+                if debug:
+                    print('      trying %s' % str(comb))
                 nr = 0
                 b = b''
                 passMeansMatch = False
@@ -349,13 +353,22 @@ def search(torrents, files, outdir):
                     break
                 passes = []
                 for comb in list(product(*minCandidates)):
+                    if len(comb) > len(set(comb)):
+                        continue
+                    if debug:
+                        print('      trying %s' % str(comb))
                     nr = 0
                     b = b''
                     for c in minDigest['chunks']:
                         b += readBytes(comb[nr], c['offset'], c['length'])
                         nr += 1
                     if checkDigest(b, minDigest['digest']):
+                        if debug:
+                            print('      pass')
                         passes.append(comb)
+                    else:
+                        if debug:
+                            print('      fail')
                 if len(passes) == 1:
                     if debug:
                         print('        exactly one pass!')
