@@ -56,7 +56,7 @@ A .torrent file contains (among other things)
 - a list of pieces, which are hashes over sections of files
 
 The most simple strategy to find all files associated with a torrent is to search for files of exactly the right sizes.
-If there is exactly one set of files that perfect matches the right sizes, that's a quick win.
+If there is exactly one set of files that perfectly matches the right sizes, that's a quick win.
 
 When there are multiple files of the same size, the piece hashes are used, but there is a complication:
 We don't have a hash over each entire file. Instead, one hash can cover one or more sections from different files.
