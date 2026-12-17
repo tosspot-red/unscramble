@@ -41,7 +41,7 @@ Omitting -V skips the complete verification. This is faster, but is only recomme
 that no files have been modified or deleted. Without -V, a file can get assigned to a torrent based on
 only its size, e.g. if a torrent needs a file of a specific size and there is only one such file, it
 is assumed to match. Imagine the case where there were originally two different files of the same size,
-for two different torrents. If one of the has been deleted, the remaining one might get assigned to
+for two different torrents. If one of them has been deleted, the remaining one might get assigned to
 either of the torrents, possibly the wrong one, depending on which is processed first.
 
 Adding -d makes the output (much) more verbose.
