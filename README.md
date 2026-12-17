@@ -64,6 +64,53 @@ So, we first calculate which files' sections are part of each piece. Then, for e
 the right file size.
 Then iterate over all possible combinations, read the candidates' sections, and compare the resulting hash with the expected value from the piece.
 
+### Illustration
+
+When a .torrent file is created, a piece size is chosen. All files included in the torrent are concatenated
+in some (we must presume random) order. The concatenation is split into pieces of equal piece size.
+Each piece overlaps with one or more files:
+```
+          +--------------------+
+          | piece #10    256KB |
++-------------+-------------+-------------+
+| fileA 110KB | fileB 190KB | fileC 140KB |
++-------------+-------------+-------------+
+          | SHA-1 0xABCD012345 |
+          +--------------------+
+```
+In this example, the piece size is 256KB, and we are looking at piece number 10 of many.
+It overlaps with the end of fileA, fully contains fileB, and overlaps with the start of fileC.
+The exact amount of overlap, i.e. how many bytes of the end of fileA and of the start of fileC are inside the piece,
+can be calculated. We know the exact size of all files, including fileA, fileB, and fileC.
+
+From all of the files found in the files-dir, we select candidates for each of fileA, fileB, and fileC, based
+on exactly matching file sizes. Each file can have one or more candidates.
+
+Let's assume there are two candidates for fileA (file1 and file2), three for fileB (file3, file4, and file5) and
+just one for fileC (file6). We read the following data to calculate a SHA-1 hash:
+
+  1. file1 offset 80KB length 30KB, file3 offset 0 length 190KB, file6 offset 0 length 36KB
+  2. file1 offset 80KB length 30KB, file4 offset 0 length 190KB, file6 offset 0 length 36KB
+  3. file1 offset 80KB length 30KB, file5 offset 0 length 190KB, file6 offset 0 length 36KB
+  4. file2 offset 80KB length 30KB, file3 offset 0 length 190KB, file6 offset 0 length 36KB
+  5. file2 offset 80KB length 30KB, file4 offset 0 length 190KB, file6 offset 0 length 36KB
+  6. file2 offset 80KB length 30KB, file5 offset 0 length 190KB, file6 offset 0 length 36KB
+
+This represents all possible combinations in this case.
+
+If one of these combinations reproduces the correct SHA-1 hash, we can deduce that the corresponding
+candidate for fileB must be the right one. Note that this deduction is only valid here because
+fileB is completely inside the piece: any wrong byte in the file would produce a wrong hash.
+
+The same does not hold for the corresponding candidates for fileA and fileC: since only parts
+of them lie inside the piece, we wouldn't notice a wrong byte outside the piece.
+
+It's actually possible that more than one combination match the hash, e.g. when file1 and file2
+have the same end but are otherwise different. Or when file1 and file2 are completely equal.
+
+Through such deductions, applied to all pieces, repeatedly, candidates for files can
+be eliminated until only one candidate remains for each file.
+
 ## When it fails
 
 In the worst case, many small files fall into the same piece, and the number of possible combinations gets too big to iterate.
