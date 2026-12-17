@@ -31,7 +31,7 @@ It won't actually modify (rename, move) anything.
 
 Once you've verified the results, run
 ```
-python -R -V unscramble.py torrents-dir files-dir output-dir
+python unscramble.py -R -V torrents-dir files-dir output-dir
 ```
 
 This will move all completely identified files to output-dir, with proper folder and file names, such
@@ -41,7 +41,7 @@ Omitting -V skips the complete verification. This is faster, but is only recomme
 that no files have been modified or deleted. Without -V, a file can get assigned to a torrent based on
 only its size, e.g. if a torrent needs a file of a specific size and there is only one such file, it
 is assumed to match. Imagine the case where there were originally two different files of the same size,
-for two different torrents. If one of the has been deleted, the remaining one might get assigned to
+for two different torrents. If one of them has been deleted, the remaining one might get assigned to
 either of the torrents, possibly the wrong one, depending on which is processed first.
 
 Adding -d makes the output (much) more verbose.
@@ -56,7 +56,7 @@ A .torrent file contains (among other things)
 - a list of pieces, which are hashes over sections of files
 
 The most simple strategy to find all files associated with a torrent is to search for files of exactly the right sizes.
-If there is exactly one set of files that perfect matches the right sizes, that's a quick win.
+If there is exactly one set of files that perfectly matches the right sizes, that's a quick win.
 
 When there are multiple files of the same size, the piece hashes are used, but there is a complication:
 We don't have a hash over each entire file. Instead, one hash can cover one or more sections from different files.
