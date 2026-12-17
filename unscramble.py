@@ -2,7 +2,6 @@
 
 import fastbencode, copy, getopt, hashlib, json, os, shutil, sys
 from io import BytesIO
-from itertools import product
 
 debug = False
 really = False
@@ -184,6 +183,46 @@ def removeDuplicates(torrentFiles, limit):
                 if debug:
                     print('  removing duplicate candidates %d -> %d' % (oldlen, len(tf['candidates'])))
 
+def getQueue(digests, torrentFiles, maxFactors):
+    result = []
+    queue = []
+    for d in digests:
+        queue.append({'digest':d,'chunk':0, 'candidates':[], 'solutions':[[]], 'factors':0})
+    while len(queue) > 0:
+        q = queue.pop(0)
+        if q['chunk'] == len(q['digest']['chunks']):
+            result.append(q)
+            continue
+        c = q['digest']['chunks'][q['chunk']]
+        if debug:
+            print('          chunk %s' % c)
+            print('          file %d %s' % (c['file'], torrentFiles[c['file']]))
+        tf = torrentFiles[c['file']]
+        if len(tf['candidates']) == 0:
+            print('error: getQueue: empty candidates')
+            exit(1)
+        q['factors'] += 1
+        if maxFactors >= 0 and q['factors'] > maxFactors:
+            continue
+        extendedSolutions = []
+        for solution in q['solutions']:
+            for candidate in tf['candidates']:
+                if not candidate in solution:
+                    extendedSolution = copy.deepcopy(solution)
+                    extendedSolution.append(candidate)
+                    extendedSolutions.append(extendedSolution)
+        q['solutions'] = extendedSolutions
+        q['chunk'] += 1
+        if len(q['solutions']) > 10000:
+            print('            %d solutions, drop' % len(q['solutions']))
+            continue
+        q['candidates'].append(tf['candidates'])
+        i = 0
+        while i < len(queue) and len(queue[i]['solutions']) <= len(q['solutions']):
+            i += 1
+        queue.insert(i, q)
+    return result
+
 def search(torrents, files, outdir):
     remaining = []
     for t in torrents:
@@ -227,92 +266,69 @@ def search(torrents, files, outdir):
             removeComplete(torrentFiles, files)
             continue
 
-        print('  looking for digests with multiple candidates for only one file')
-        if debug:
-            print('    digests %s' % digests)
         while True:
+            print('  looking for digests with multiple candidates for only one file')
             modified = False
-            minProd, minCandidates, minDigest = (None, None, None)
-            if debug:
-                print('      looking for minimum')
-            for d in digests:
+            queue = getQueue(digests, torrentFiles, 1)
+            for q in queue:
+                minDigest, minCandidates, minSolutions = q['digest'], q['candidates'], q['solutions']
                 if debug:
-                    print('        testing digest %s' % d)
-                candidates = []
-                factors = 0
-                prod = 1
-                for c in d['chunks']:
+                    print('    minimum solutions %d' % len(minSolutions))
+                    print('    for digest chunks %s' % minDigest['chunks'])
+                    for c in minDigest['chunks']:
+                        print('      file %d %s' % (c['file'], torrentFiles[c['file']]))
+                    print('    with candidates %s' % minCandidates)
+                for comb in minSolutions:
+                    if len(comb) > len(set(comb)):
+                        print('error: non-unique comb %s' % str(comb))
+                        exit(1)
                     if debug:
-                        print('          chunk %s' % c)
-                        print('          file %d %s' % (c['file'], torrentFiles[c['file']]))
-                    tf = torrentFiles[c['file']]
-                    candidates.append(tf['candidates'])
-                    prod *= len(tf['candidates'])
-                    if len(tf['candidates']) > 0:
-                        factors += 1
-                if debug:
-                    print('          factors %d, prod %d' % (factors, prod))
-                if factors == 1 and prod > 1 and (minProd == None or minProd > prod):
-                    minProd, minCandidates, minDigest = (prod, candidates, d)
-            if minProd == None:
-                if debug:
-                    print('    minProd == None, break')
-                break
-            if debug:
-                print('    minimum factor %d' % minProd)
-                print('    for digest chunks %s' % minDigest['chunks'])
-                for c in minDigest['chunks']:
-                    print('      file %d %s' % (c['file'], torrentFiles[c['file']]))
-                print('    with candidates %s' % minCandidates)
-            if minProd > 1000:
-                print('      too big! %.1E combinations' % minProd)
-                break
-            for comb in list(product(*minCandidates)):
-                if len(comb) > len(set(comb)):
-                    continue
-                if debug:
-                    print('      trying %s' % str(comb))
-                nr = 0
-                b = b''
-                passMeansMatch = False
-                for c in minDigest['chunks']:
-                    if comb[nr] in minCandidates:
-                        tf = torrentFiles[c['file']]
-                        if c['offset'] == 0 and c['length'] == tf['length']:
-                            passMeansMatch = True
-                    b += readBytes(comb[nr], c['offset'], c['length'])
-                    nr += 1
-                if checkDigest(b, minDigest['digest']):
-                    if passMeansMatch == True:
+                        print('      trying %s' % str(comb))
+                    nr = 0
+                    b = b''
+                    passMeansMatch = False
+                    for c in minDigest['chunks']:
+                        if comb[nr] in minCandidates:
+                            tf = torrentFiles[c['file']]
+                            if c['offset'] == 0 and c['length'] == tf['length']:
+                                passMeansMatch = True
+                        b += readBytes(comb[nr], c['offset'], c['length'])
+                        nr += 1
+                    if checkDigest(b, minDigest['digest']):
+                        if passMeansMatch == True:
+                            if debug:
+                                print('        pass, means match')
+                            nr = 0
+                            for c in minDigest['chunks']:
+                                tf = torrentFiles[c['file']]
+                                if len(tf['candidates']) > 1:
+                                    tf['candidates'] = [comb[nr]]
+                                    if debug:
+                                        print('          set candidate %s' % comb[nr])
+                                    modified = True
+                                    break
+                                nr += 1
+                        else:
+                            if debug:
+                                print('        pass')
+                    else:
                         if debug:
-                            print('        pass, means match')
+                            print('        fail, remove candidate')
                         nr = 0
                         for c in minDigest['chunks']:
                             tf = torrentFiles[c['file']]
                             if len(tf['candidates']) > 1:
-                                tf['candidates'] = [comb[nr]]
+                                tf['candidates'].remove(comb[nr])
                                 if debug:
-                                    print('          set candidate %s' % comb[nr])
+                                    print('          removed candidate %s' % comb[nr])
+                                    print('            from tf %s' % tf)
                                 modified = True
                                 break
                             nr += 1
-                    else:
-                        if debug:
-                            print('        pass')
-                else:
-                    if debug:
-                        print('        fail, remove candidate')
-                    nr = 0
-                    for c in minDigest['chunks']:
-                        tf = torrentFiles[c['file']]
-                        if len(tf['candidates']) > 1:
-                            tf['candidates'].remove(comb[nr])
-                            if debug:
-                                print('          removed candidate %s' % comb[nr])
-                                print('            from tf %s' % tf)
-                            modified = True
-                            break
-                        nr += 1
+                if modified or isComplete(torrentFiles):
+                    break
+            if isComplete(torrentFiles):
+                break
             if not modified:
                 if debug:
                     print('    not modified, break')
@@ -330,31 +346,23 @@ def search(torrents, files, outdir):
             removeComplete(torrentFiles, files)
             continue
 
-        print('  looking for digests with few candidates')
         while True:
+            print('  looking for digests with few candidates')
             modified = False
-            todo = []
-            for d in digests:
-                candidates = []
-                prod = 1
-                for c in d['chunks']:
-                    tf = torrentFiles[c['file']]
-                    candidates.append(tf['candidates'])
-                    prod *= len(tf['candidates'])
-                if prod > 1:
-                    todo.append((prod, candidates, d))
-            todo = sorted(todo, key=lambda x: x[0])
-            for do in todo:
-                minProd, minCandidates, minDigest = do
+            queue = getQueue(digests, torrentFiles, -1)
+            for q in queue:
+                minDigest, minCandidates, minSolutions = q['digest'], q['candidates'], q['solutions']
                 if debug:
-                    print('    minimum product %d' % minProd)
-                if minProd > 1000:
-                    print('      too big! %.1E combinations' % minProd)
-                    break
+                    print('    minimum solution %d' % len(minSolutions))
+                    print('    for digest chunks %s' % minDigest['chunks'])
+                    for c in minDigest['chunks']:
+                        print('      file %d %s' % (c['file'], torrentFiles[c['file']]))
+                    print('    with candidates %s' % minCandidates)
                 passes = []
-                for comb in list(product(*minCandidates)):
+                for comb in minSolutions:
                     if len(comb) > len(set(comb)):
-                        continue
+                        print('error: non-unique comb %s' % str(comb))
+                        exit(1)
                     if debug:
                         print('      trying %s' % str(comb))
                     nr = 0
@@ -385,9 +393,12 @@ def search(torrents, files, outdir):
                 else:
                     if debug:
                         print('        %d passes' % len(passes))
-                if modified:
+                if isComplete(torrentFiles) or modified:
                     break
+            if isComplete(torrentFiles):
+                break
             if not modified:
+                print('    not modified, break')
                 break
         if isComplete(torrentFiles):
             print('  complete after looking for digests with few candidates')
