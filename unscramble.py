@@ -348,6 +348,7 @@ def search(torrents, files, outdir):
                         print('      file %d %s' % (c['file'], torrentFiles[c['file']]))
                     print('    with candidates %s' % minCandidates)
                 passes = []
+                failures = []
                 for comb in minSolutions:
                     if len(comb) > len(set(comb)):
                         print('error: non-unique comb %s' % str(comb))
@@ -366,6 +367,7 @@ def search(torrents, files, outdir):
                     else:
                         if debug:
                             print('      fail')
+                        failures.append(comb)
                 if len(passes) == 1:
                     if debug:
                         print('        exactly one pass!')
@@ -379,6 +381,39 @@ def search(torrents, files, outdir):
                                 print('          set candidate %s' % comb[nr])
                             modified = True
                         nr += 1
+                elif len(passes) > 0 and len(failures) > 0:
+                    if debug:
+                        print('        %d passes, %d failures' % (len(passes), len(failures)))
+                        print('          passes:   %s' % passes)
+                        print('          failures: %s' % failures)
+                    # if there's a pass and a failure where only one file differs, the one different in the failure can be removed!
+                    bad = []
+                    for p in passes:
+                        for f in failures:
+                            countSame = 0
+                            countDiff = 0
+                            diff = None
+                            for i in range(0, len(p)):
+                                if p[i] == f[i]:
+                                    countSame += 1
+                                else:
+                                    countDiff += 1
+                                    diff = i
+                            if countDiff == 1:
+                                bad.append(f[diff])
+                    bad = list(set(bad))
+                    if len(bad) > 0:
+                        if debug:
+                            print('          found bad %s' % bad)
+                        for c in minDigest['chunks']:
+                            tf = torrentFiles[c['file']]
+                            for b in bad:
+                                if b in tf['candidates']:
+                                    tf['candidates'].remove(b)
+                                    if debug:
+                                        print('          removed candidate %s' % b)
+                                        print('            from tf %s' % tf)
+                                    modified = True
                 else:
                     if debug:
                         print('        %d passes' % len(passes))
