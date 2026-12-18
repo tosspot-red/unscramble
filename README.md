@@ -63,8 +63,8 @@ Then iterate over all possible combinations, read the candidates' sections, and 
 
 ### Illustration
 
-When a .torrent file is created, a piece size is chosen. All files included in the torrent are concatenated
-in some (we must presume random) order. The concatenation is split into pieces of equal piece size.
+When a .torrent file is created, a piece size is chosen. All files included in the torrent are concatenated.
+The concatenation is split into pieces of equal piece size.
 Each piece overlaps with one or more files:
 ```
           +--------------------+
