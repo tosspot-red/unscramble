@@ -3,6 +3,9 @@
 import getopt, os, random, shutil, subprocess, sys
 
 debug = False
+testNumber = 0
+onlyTest = None
+fixedSeed = None
 
 def create_torrent(fn, dn, ps):
     # piece size: >= 16 KB and power of two (16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192)
@@ -134,10 +137,16 @@ def modifierAddSurplus(preFiles, noFiles=1):
     return badFiles
 
 def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, seed=None, modifier=None, modifierArgs={}):
+    global testNumber, onlyTest, fixedSeed
+    testNumber += 1
+    if onlyTest != None and testNumber != onlyTest:
+        return
+    if fixedSeed != None:
+        seed = fixedSeed
     if seed == None:
         seed = random.randint(0, 2**32-1)
     random.seed(seed)
-    print('torrentsByFiles: %d torrents, %d files, filesize %d, pieceSize %d, %s, seed %d' % (torrents, files, fileSize, pieceSize, writer.__name__, seed))
+    print('test %d: torrentsByFiles: %d torrents, %d files, filesize %d, pieceSize %d, %s, seed %d' % (testNumber, torrents, files, fileSize, pieceSize, writer.__name__, seed))
     clearDirs()
     expectFiles = []
     expectDirs = []
@@ -174,14 +183,17 @@ def tenByTen(fileSize, pieceSize, writer):
     torrentsByFiles(10, 10, fileSize, pieceSize, writer)
 
 def usage():
-    print('usage: %s [-d] [--clobber]' % sys.argv[0])
+    print('usage: %s [-d] [-n test] [-s seed] [--clobber]' % sys.argv[0])
+    print('\t-d\trun unscramble.py with -d and show its output (default: off)')
+    print('\t-n test\tonly run the test with the specified number (default: run all tests)')
+    print('\t-s seed\tuse the specified seed number (default: use a random seed)')
     exit(2)
 
 def main():
-    global debug
+    global debug, onlyTest, fixedSeed
     clobber = False
     try:
-        opts, args = getopt.getopt(sys.argv[1:], 'd', ['clobber'])
+        opts, args = getopt.getopt(sys.argv[1:], 'dn:s:', ['clobber'])
     except getopt.GetoptError as err:
         print(err)
         usage()
@@ -190,6 +202,10 @@ def main():
             debug = True
         elif o == '--clobber':
             clobber = True
+        elif o == '-n':
+            onlyTest = int(a)
+        elif o == '-s':
+            fixedSeed = int(a)
 
     if (not clobber) and (os.access('torrents', os.R_OK) or os.access('files', os.R_OK) or os.access('output', os.R_OK)):
         print('existing directories "torrents", "files", and "output" in the current directory will be destroyed by the tests.')

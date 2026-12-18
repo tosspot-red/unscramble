@@ -441,7 +441,10 @@ def search(torrents, files, outdir):
     return remaining 
 
 def usage():
-    print('usage: %s [-d] [-R] torrents-dir files-dir output-dir' % sys.argv[0])
+    print('usage: %s [-d] [-R] [-V] torrents-dir files-dir output-dir' % sys.argv[0])
+    print('\t-d\tprint debug information (default: off)')
+    print('\t-R\treally move files (default: modify nothing, dry run)')
+    print('\t-V\tverify torrents completely before move (default: assume all files are present and intact)')
     exit(2)
 
 def main():
