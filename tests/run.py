@@ -171,6 +171,11 @@ def main():
     global debug
     #debug = True
 
+    if (len(sys.argv) < 2 or sys.argv[1] != '--clobber') and (os.access('torrents', os.R_OK) or os.access('files', os.R_OK) or os.access('output', os.R_OK)):
+        print('existing directories "torrents", "files", and "output" in the current directory will be destroyed by the tests.')
+        print('run with argument --clobber to ignore this warning')
+        exit(1)
+
     # trivial fast case first:
     torrentsByFiles(1, 1, 1024, 64, randomSizeWriter)
 
