@@ -86,12 +86,14 @@ on exactly matching file sizes. Each file can have one or more candidates.
 Let's assume there are two candidates for fileA (file1 and file2), three for fileB (file3, file4, and file5) and
 just one for fileC (file6). We read the following data to calculate a SHA-1 hash:
 
-  1. file1 offset 80KB length 30KB, file3 offset 0 length 190KB, file6 offset 0 length 36KB
-  2. file1 offset 80KB length 30KB, file4 offset 0 length 190KB, file6 offset 0 length 36KB
-  3. file1 offset 80KB length 30KB, file5 offset 0 length 190KB, file6 offset 0 length 36KB
-  4. file2 offset 80KB length 30KB, file3 offset 0 length 190KB, file6 offset 0 length 36KB
-  5. file2 offset 80KB length 30KB, file4 offset 0 length 190KB, file6 offset 0 length 36KB
-  6. file2 offset 80KB length 30KB, file5 offset 0 length 190KB, file6 offset 0 length 36KB
+| offset 80KB length 30KB | offset 0 length 190KB | offset 0 length 36KB |
+| :---------------------: | :-------------------: | :------------------: |
+| file1 | file3 | file6 |
+| file1 | file4 | file6 |
+| file1 | file5 | file6 |
+| file2 | file3 | file6 |
+| file2 | file4 | file6 |
+| file2 | file5 | file6 |
 
 This represents all possible combinations in this case.
 
