@@ -11,7 +11,7 @@ If the files themselves are unmodified (contents and lengths are preserved), and
 
 ## Requirements
 
-- install [Python](https://wiki.python.org/python/getting-started/BeginnersGuide/Download.html)
+- install [Python](https://www.python.org/)
 - download [unscramble.py](https://raw.githubusercontent.com/tosspot-red/unscramble/refs/heads/main/unscramble.py)
 
 ## Usage
