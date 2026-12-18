@@ -108,6 +108,17 @@ of them lie inside the piece, we wouldn't notice a wrong byte outside the piece.
 It's actually possible that more than one combination match the hash, e.g. when file1 and file2
 have the same end but are otherwise different. Or when file1 and file2 are completely equal.
 
+To be sure file1 is the right one, it must produce the right hash in all pieces it is part of.
+
+Further, if there is only a single combination producing the right hash for one piece,
+all candidates must be right, even if they are only partly inside the piece: any other
+file which is right would have produced another passing combination.
+
+Also, the torrent may contain several files of the same size. These will therefore each
+have the same candidates initially. Since a torrent cannot contain the same file
+multiple times, each candidate can only be right for one file at most. If it's right
+for one, it must be wrong for all others.
+
 Through such deductions, applied to all pieces, repeatedly, candidates for files can
 be eliminated until only one candidate remains for each file.
 
