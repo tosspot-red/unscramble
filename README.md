@@ -16,12 +16,13 @@ If the files themselves are unmodified (contents and lengths are preserved), and
 
 ## Usage
 
-Open a shell (e.g. Windows-R powershell) and run
+Open a shell (e.g. <kbd>&#8862; Win</kbd>+<kbd>R</kbd> powershell <kbd>Enter</kbd>) and run
 ```
+cd C:/Users/name/Downloads
 python unscramble.py -V torrents-dir files-dir output-dir
 ```
 
-This will read all .torrent files from torrents-dir and scan all files in files-dir.
+This will read all .torrent files from *torrents-dir* and scan all files in *files-dir*.
 It will iterate over all .torrent files and print what files it found and what their proper folder and file names are.
 It won't actually modify (rename, move) anything.
 
@@ -30,17 +31,17 @@ Once you've verified the results, run
 python unscramble.py -R -V torrents-dir files-dir output-dir
 ```
 
-This will move all completely identified files to output-dir, with proper folder and file names, such
+This will move all completely identified files to *output-dir*, with proper folder and file names, such
 that they can be added to a BitTorrent client. Unidentified files are left unmodified where they are.
 
-Omitting -V skips the complete verification. This is faster, but is only recommended when you are sure
-that no files have been modified or deleted. Without -V, a file can get assigned to a torrent based on
+Omitting `-V` skips the complete verification. This is faster, but is only recommended when you are sure
+that no files have been modified or deleted. Without `-V`, a file can get assigned to a torrent based on
 only its size, e.g. if a torrent needs a file of a specific size and there is only one such file, it
 is assumed to match. Imagine the case where there were originally two different files of the same size,
 for two different torrents. If one of them has been deleted, the remaining one might get assigned to
 either of the torrents, possibly the wrong one, depending on which is processed first.
 
-Adding -d makes the output (much) more verbose.
+Adding `-d` makes the output (much) more verbose.
 
 ## How it works
 
