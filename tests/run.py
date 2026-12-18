@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3
 
-import os, random, shutil, subprocess, sys
+import getopt, os, random, shutil, subprocess, sys
 
 debug = False
 
@@ -173,11 +173,25 @@ def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, seed=None, mod
 def tenByTen(fileSize, pieceSize, writer):
     torrentsByFiles(10, 10, fileSize, pieceSize, writer)
 
+def usage():
+    print('usage: %s [-d] [--clobber]' % sys.argv[0])
+    exit(2)
+
 def main():
     global debug
-    #debug = True
+    clobber = False
+    try:
+        opts, args = getopt.getopt(sys.argv[1:], 'd', ['clobber'])
+    except getopt.GetoptError as err:
+        print(err)
+        usage()
+    for o, a in opts:
+        if o == '-d':
+            debug = True
+        elif o == '--clobber':
+            clobber = True
 
-    if (len(sys.argv) < 2 or sys.argv[1] != '--clobber') and (os.access('torrents', os.R_OK) or os.access('files', os.R_OK) or os.access('output', os.R_OK)):
+    if (not clobber) and (os.access('torrents', os.R_OK) or os.access('files', os.R_OK) or os.access('output', os.R_OK)):
         print('existing directories "torrents", "files", and "output" in the current directory will be destroyed by the tests.')
         print('run with argument --clobber to ignore this warning')
         exit(1)

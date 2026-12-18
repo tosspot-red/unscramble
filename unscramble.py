@@ -442,7 +442,7 @@ def search(torrents, files, outdir):
 
 def usage():
     print('usage: %s [-d] [-R] torrents-dir files-dir output-dir' % sys.argv[0])
-    exit(1)
+    exit(2)
 
 def main():
     global debug, really, verify
@@ -451,7 +451,6 @@ def main():
     except getopt.GetoptError as err:
         print(err)
         usage()
-        exit(1)
     for o, a in opts:
         if o == '-d':
             debug = True
