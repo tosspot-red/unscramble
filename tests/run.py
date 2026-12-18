@@ -69,27 +69,30 @@ def randStr(l):
         s += t[random.randint(0, len(t)-1)]
     return s
 
-def randomSimilarWriter(f, size):
+def randomSimilarWriter(f, size, n=0):
     t = b'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
     i = random.randint(0, len(t)-1)
     j = random.randint(0, size-1)
     s = t[i:i+1]*j + b'-' + t[i:i+1]*(size-j-1)
     f.write(s)
 
-def randomGroupWriter(f, size):
+def randomGroupWriter(f, size, n=0):
     t = [120, 640, 1200, 2700, 65123, 129876, 2345678, 34567890]
     size = t[random.randint(0, len(t)-1)]
     f.write(random.randbytes(random.randint(1, size)))
 
-def randomSizeWriter(f, size):
+def randomSizeWriter(f, size, n=0):
     f.write(random.randbytes(random.randint(1, size)))
 
-def randomContentWriter(f, size):
+def randomContentWriter(f, size, n=0):
     f.write(random.randbytes(size))
 
-def staticWriter(f, size):
-    t = b'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-    i = size % len(t)
+def constWriter(f, size, n=0):
+    f.write(b'A'*size)
+
+def staticWriter(f, size, n=0):
+    t = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+    i = n % len(t)
     f.write(t[i:i+1]*size)
 
 def modifierAddSurplusOneByteDiffers(preFiles, noFiles=1, noPerFile=1):
@@ -146,7 +149,7 @@ def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, seed=None, mod
             expectFiles.append('%2.2d/%2.2d' % (j, i))
             fn = '%s/%2.2d' % (dn, i)
             with open(fn, 'wb') as f:
-                writer(f, fileSize)
+                writer(f, fileSize, n=(j-1)*files+i-1)
         create_torrent('torrents/%2.2d.torrent' % j, dn, pieceSize)
         expectDirs.append('%2.2d' % j)
         expectFiles.append('%2.2d.torrent' % j)
@@ -179,6 +182,11 @@ def main():
         print('run with argument --clobber to ignore this warning')
         exit(1)
 
+    # fails: 116280 solutions, drop
+    #torrentsByFiles(2, 10,         1, 64, staticWriter)
+    # fails: 30240 solutions, drop
+    #torrentsByFiles(2, 5,         1, 64, staticWriter)
+
     # trivial fast case first:
     torrentsByFiles(1, 1, 1024, 64, randomSizeWriter)
 
@@ -186,6 +194,21 @@ def main():
     torrentsByFiles(1, 10, 64*1024, 256, randomSizeWriter)
     torrentsByFiles(10, 10, 64*1024, 256, randomSizeWriter)
     torrentsByFiles(20, 20, 256*1024, 256, randomSizeWriter)
+
+    # one piece overlaps two files, with multiple candidates
+    torrentsByFiles(20, 2, 63*1024, 64, randomContentWriter)
+
+    # file sizes close/equal to piece size or otherwise peculiar
+    torrentsByFiles(2,  3,         1, 64, staticWriter)
+    torrentsByFiles(2, 10, 64*1024-1, 64, randomContentWriter)
+    torrentsByFiles(2, 10, 64*1024  , 64, randomContentWriter)
+    torrentsByFiles(2, 10, 64*1024+1, 64, randomContentWriter)
+
+    # total data ending precisely in final piece or off by one
+    torrentsByFiles( 2, 4,  64*1024  , 256, randomContentWriter)
+    torrentsByFiles(10, 1, 256*1024-1, 256, randomContentWriter)
+    torrentsByFiles(10, 1, 256*1024  , 256, randomContentWriter)
+    torrentsByFiles(10, 1, 256*1024+1, 256, randomContentWriter)
 
     # all files are equal size and have random content (i.e. differ completely)
     torrentsByFiles(1, 10, 256*1024, 64, randomContentWriter)
@@ -206,17 +229,25 @@ def main():
     torrentsByFiles(1, 3, 1024*1024, 4096, randomSizeWriter)
     torrentsByFiles(1, 3, 1024*1024, 4096, randomContentWriter)
     #   same content must hash all combinations
-    torrentsByFiles(1, 3, 1024*1024, 4096, staticWriter)
+    #     repeated content in the same torrent
+    torrentsByFiles(1, 3, 1024*1024, 4096, constWriter)
+    #     repeated content across different torrents
+    torrentsByFiles(3, 1, 1024*1024, 4096, constWriter)
 
     # files with sizes in groups (first trivial for comparison)
     torrentsByFiles(10, 10, 100*1024, 512, randomSizeWriter)
     torrentsByFiles(10, 10, 100*1024, 512, randomGroupWriter)
 
-    # add surplus files
+    # add surplus files ("decoys")
     #   same size conflicts, but random content
     torrentsByFiles(1, 20, 256*1024, 256, writer=randomSizeWriter, modifier=modifierAddSurplus, modifierArgs={'noFiles':20})
     #   copies of the same size, but with one byte altered
     torrentsByFiles(2, 20, 256*1024, 256, writer=randomSizeWriter, modifier=modifierAddSurplusOneByteDiffers, modifierArgs={'noFiles':2, 'noPerFile':5})
+    # a unique match among many decoys
+    #  differences in same piece
+    torrentsByFiles(1, 1, 256*1024, 256, writer=randomContentWriter, modifier=modifierAddSurplusOneByteDiffers, modifierArgs={'noFiles':1, 'noPerFile':128})
+    #  difference across multiple pieces
+    torrentsByFiles(1, 1, 256*1024,  64, writer=randomContentWriter, modifier=modifierAddSurplusOneByteDiffers, modifierArgs={'noFiles':1, 'noPerFile':128})
 
     # unsolvable: 100 files of 1K each, all different, all fit into one piece -> 100^10 = 1.0E20
     #tenByTen(1024, 512)
