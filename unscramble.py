@@ -1,31 +1,91 @@
 #!/usr/bin/env -S python3
 
-import fastbencode, copy, getopt, hashlib, json, os, shutil, sys
+import copy, getopt, hashlib, os, shutil, sys
 from io import BytesIO
 
 debug = False
 really = False
 verify = False
 
+# from https://github.com/wally-crunk/wimp/blob/main/wimp.py
+def bdecode(data: bytes) -> Any:
+    def _decode(idx: int) -> Tuple[Any, int]:
+        if idx >= len(data):
+            raise BencodeError("Unexpected end of data")
+        c = data[idx:idx + 1]
+        if c == b"i":
+            end = data.find(b"e", idx)
+            if end == -1:
+                raise BencodeError("Unterminated integer")
+            try:
+                num = int(data[idx + 1:end])
+            except ValueError as exc:
+                raise BencodeError("Invalid integer") from exc
+            return num, end + 1
+        if c == b"l":
+            items = []
+            idx += 1
+            while idx < len(data) and data[idx:idx + 1] != b"e":
+                item, idx = _decode(idx)
+                items.append(item)
+            if idx >= len(data):
+                raise BencodeError("Unterminated list")
+            return items, idx + 1
+        if c == b"d":
+            items = []
+            idx += 1
+            while idx < len(data) and data[idx:idx + 1] != b"e":
+                key, idx = _decode(idx)
+                val, idx = _decode(idx)
+                items.append((key, val))
+            if idx >= len(data):
+                raise BencodeError("Unterminated dict")
+            return dict(items), idx + 1
+        if c.isdigit():
+            colon = data.find(b":", idx)
+            if colon == -1:
+                raise BencodeError("Invalid string length")
+            try:
+                length = int(data[idx:colon])
+            except ValueError as exc:
+                raise BencodeError("Invalid string length") from exc
+            start = colon + 1
+            end = start + length
+            if end > len(data):
+                raise BencodeError("String length out of range")
+            return data[start:end], end
+        raise BencodeError(f"Invalid token at position {idx}")
+    obj, pos = _decode(0)
+    if pos != len(data):
+        raise BencodeError("Trailing data")
+    return obj
+
 def readTorrentPieces(fn):
     files = []
     with open(fn, 'rb') as f:
-        metainfo = fastbencode.bdecode(f.read())
+        metainfo = bdecode(f.read())
     info = metainfo[b'info']
-    for file_info in info[b'files']:
-        subs = []
-        for p in file_info[b'path']:
+    if b'files' in info:
+        for file_info in info[b'files']:
+            subs = []
+            for p in file_info[b'path']:
+                try:
+                    n = p.decode('utf-8')
+                except:
+                    n = p.decode('latin-1')
+                subs.append(n)
             try:
-                n = p.decode('utf-8')
+                n = info[b'name'].decode('utf-8')
             except:
-                n = p.decode('latin-1')
-            subs.append(n)
+                n = info[b'name'].decode('latin-1')
+            subpath = '%s/%s' % (n, '/'.join(subs))
+            files.append({'path':subpath, 'length':file_info[b'length']})
+    else: # single-file torrent
         try:
             n = info[b'name'].decode('utf-8')
         except:
             n = info[b'name'].decode('latin-1')
-        subpath = '%s/%s' % (n, '/'.join(subs))
-        files.append({'path':subpath, 'length':file_info[b'length']})
+        files.append({'path':n, 'length':info[b'length']})
     pieces = []
     piecesBytes = BytesIO(info[b'pieces'])
     while True:
@@ -106,12 +166,20 @@ def isComplete(torrentFiles):
     return True
 
 def verifyComplete(torrentFiles, digests):
+    count = 0
+    lastPerc = 0
     for d in digests:
         b = b''
         for c in d['chunks']:
             b += readBytes(torrentFiles[c['file']]['candidates'][0], c['offset'], c['length'])
         if not checkDigest(b, d['digest']):
             return False
+        count += 1
+        perc = count * 100 / len(digests)
+        if perc >= lastPerc + 10:
+            print(' %d%%' % perc, end='')
+            sys.stdout.flush()
+            lastPerc = perc
     return True
 
 def removeComplete(torrentFiles, files):
