@@ -130,8 +130,11 @@ def modifierAddSurplus(preFiles, noFiles=1):
         badFiles.append(nf)
     return badFiles
 
-def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, modifier = None, modifierArgs = {}):
-    print('torrentsByFiles: %d torrents, %d files, filesize %d, pieceSize %d, %s' % (torrents, files, fileSize, pieceSize, writer.__name__))
+def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, seed=None, modifier=None, modifierArgs={}):
+    if seed == None:
+        seed = random.randint(0, 2**32-1)
+    random.seed(seed)
+    print('torrentsByFiles: %d torrents, %d files, filesize %d, pieceSize %d, %s, seed %d' % (torrents, files, fileSize, pieceSize, writer.__name__, seed))
     clearDirs()
     expectFiles = []
     expectDirs = []
