@@ -147,7 +147,8 @@ def findFiles(dn, files):
                 files[size] = [fn]
             count += 1
             if debug and count % 1000 == 0:
-                print(' %d' % count)
+                print(' %d' % count, end='')
+                sys.stdout.flush
 
 def findTorrents(dn):
     r = []
@@ -175,7 +176,7 @@ def verifyComplete(torrentFiles, digests):
         if not checkDigest(b, d['digest']):
             return False
         count += 1
-        perc = count * 100 / len(digests)
+        perc = int(count * 100 / len(digests))
         if perc >= lastPerc + 10:
             print(' %d%%' % perc, end='')
             sys.stdout.flush()
@@ -539,10 +540,10 @@ def main():
     torrents = sorted(findTorrents(torrentsDir))
     print('found %d torrents' % len(torrents))
 
-    print('searching %s for files...' % filesDir)
+    print('searching %s for files...' % filesDir, end='')
     files = {}
     findFiles(filesDir, files)
-    print('found %d files' % len(files))
+    print('\nfound %d files' % len(files))
 
     while len(torrents) > 0:
         print('%d torrents remaining' % len(torrents))
