@@ -12,10 +12,6 @@ If the files themselves are unmodified (contents and lengths are preserved), and
 ## Requirements
 
 - install [Python](https://wiki.python.org/python/getting-started/BeginnersGuide/Download.html)
-- install [fastbencode](https://pypi.org/project/fastbencode/)
-  - usually one of:
-    - python -m pip install fastbencode
-    - sudo apt-get install python3-fastbencode
 - download [unscramble.py](https://raw.githubusercontent.com/tosspot-red/unscramble/refs/heads/main/unscramble.py)
 
 ## Usage
