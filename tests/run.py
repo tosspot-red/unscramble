@@ -93,13 +93,12 @@ def staticWriter(f, size):
     f.write(t[i:i+1]*size)
 
 def modifierAddSurplusOneByteDiffers(preFiles, noFiles=1, noPerFile=1):
-    print('modifierAddSurplusOneByteDiffers() %d preFiles, noFiles=%d, noPerFile=%d' % (len(preFiles), noFiles, noPerFile))
     badFiles = []
     # pick noFiles unique files
     if noFiles > len(preFiles):
         noFiles = len(preFiles)
     ofs = []
-    while len(ofs) < 10:
+    while len(ofs) < noFiles:
         of = preFiles[random.randint(0, len(preFiles)-1)]
         if not of in ofs:
             ofs.append(of)
@@ -133,8 +132,6 @@ def modifierAddSurplus(preFiles, noFiles=1):
 
 def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, modifier = None, modifierArgs = {}):
     print('torrentsByFiles: %d torrents, %d files, filesize %d, pieceSize %d, %s' % (torrents, files, fileSize, pieceSize, writer.__name__))
-    if modifier != None:
-        print('  modifier %s args %s' % (modifier.__name__, modifierArgs))
     clearDirs()
     expectFiles = []
     expectDirs = []
@@ -159,7 +156,7 @@ def torrentsByFiles(torrents, files, fileSize, pieceSize, writer, modifier = Non
     preFiles = sorted(preFiles)
     expectBadFiles = []
     if modifier != None:
-        print('running modifier %s args %s' % (modifier.__name__, modifierArgs))
+        print('  running modifier %s args %s' % (modifier.__name__, modifierArgs))
         expectBadFiles = modifier(preFiles, **modifierArgs)
     expectBadFiles = sorted(list(map(lambda s: s.replace('files/', ''), expectBadFiles)))
     run_unscramble()
